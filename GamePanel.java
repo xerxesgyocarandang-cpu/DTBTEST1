@@ -1,14 +1,17 @@
 import java.awt.*;
 import java.awt.event.*;
 import java.awt.geom.*;
+import java.awt.image.*;
+import java.io.*;
 import java.util.*;
+import javax.imageio.ImageIO;
 import javax.swing.JPanel;
 
 public class GamePanel extends JPanel implements KeyListener {
 
     static final int W=500, H=600, MENU=0, PLAYING=1, OVER=2;
     int state=MENU;
-    int px=250, py=530, pr=20, pspeed=7, pinv=0;
+    int px=250, py=530, pr=25, pspeed=7, pinv=0;
     boolean pleft, pright;
     java.util.List<int[]> blocks = new ArrayList<>();
     int score, highScore, frameCount, spawnTimer;
@@ -21,12 +24,18 @@ public class GamePanel extends JPanel implements KeyListener {
     Color GOLD=new Color(255,220,60);
     Color CYAN=new Color(100,200,255);
     Color RED2=new Color(220,50,50);
+    BufferedImage logoImg=null;
 
     public GamePanel() {
         setPreferredSize(new Dimension(W,H));
         setBackground(BG);
         setFocusable(true);
         addKeyListener(this);
+        try {
+            logoImg = ImageIO.read(new File("logo.png"));
+        } catch(Exception e) {
+            logoImg = null;
+        }
     }
 
     public void startGame() {
@@ -86,13 +95,14 @@ public class GamePanel extends JPanel implements KeyListener {
         int nx=Math.max(b[0],Math.min(px,b[0]+b[2]));
         int ny=Math.max(b[1],Math.min(py,b[1]+b[3]));
         int dx=px-nx, dy=py-ny;
-        return dx*dx+dy*dy < (pr-4)*(pr-4);
+        return dx*dx+dy*dy < (pr-5)*(pr-5);
     }
 
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
         Graphics2D g2=(Graphics2D)g;
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         if(state==MENU) drawMenu(g2);
         else if(state==PLAYING){ drawBG(g2); drawBlocks(g2); drawBall(g2); drawHUD(g2); }
         else drawOver(g2);
@@ -111,31 +121,36 @@ public class GamePanel extends JPanel implements KeyListener {
 
     void drawBlocks(Graphics2D g) {
         for(int[] b:blocks){
-            g.setColor(new Color(0,0,0,60));    g.fillRect(b[0]+3,b[1]+3,b[2],b[3]);
-            g.setColor(new Color(50,50,200));    g.fillRect(b[0],b[1],b[2],b[3]);
+            g.setColor(new Color(0,0,0,60));      g.fillRect(b[0]+3,b[1]+3,b[2],b[3]);
+            g.setColor(new Color(50,50,200));      g.fillRect(b[0],b[1],b[2],b[3]);
             g.setColor(new Color(120,120,255,90)); g.fillRect(b[0],b[1],b[2],b[3]/3);
             g.setColor(new Color(20,20,100));
-            g.setStroke(new BasicStroke(2f));    g.drawRect(b[0],b[1],b[2],b[3]);
+            g.setStroke(new BasicStroke(2f));      g.drawRect(b[0],b[1],b[2],b[3]);
         }
     }
 
     void drawBall(Graphics2D g) {
         if(pinv>0 && (pinv/4)%2==0) return;
         int r=pr, d=r*2, ix=px-r, iy=py-r;
-        g.setColor(new Color(80,0,0));
-        g.setStroke(new BasicStroke(4f));
-        g.drawOval(ix-2,iy-2,d+4,d+4);
-        RadialGradientPaint gr=new RadialGradientPaint(
-            new Point2D.Double(px-r*.3,py-r*.3), r*1.2f,
-            new float[]{0f,.5f,1f},
-            new Color[]{new Color(255,100,100),new Color(220,35,35),new Color(120,10,10)}
-        );
-        g.setPaint(gr); g.fillOval(ix,iy,d,d);
-        g.setColor(new Color(255,200,200,150));
-        g.fillOval(ix+r/4,iy+r/5,r/2,r/3);
-        g.setColor(new Color(80,0,0));
-        g.setStroke(new BasicStroke(2f));
-        g.drawOval(ix,iy,d,d);
+        if(logoImg!=null) {
+            Shape clip = g.getClip();
+            g.setClip(new java.awt.geom.Ellipse2D.Float(ix, iy, d, d));
+            g.drawImage(logoImg, ix, iy, d, d, null);
+            g.setClip(clip);
+            g.setColor(new Color(180,130,30));
+            g.setStroke(new BasicStroke(3f));
+            g.drawOval(ix, iy, d, d);
+        } else {
+            g.setColor(new Color(80,0,0));
+            g.setStroke(new BasicStroke(4f));
+            g.drawOval(ix-2,iy-2,d+4,d+4);
+            RadialGradientPaint gr=new RadialGradientPaint(
+                new Point2D.Double(px-r*.3,py-r*.3), r*1.2f,
+                new float[]{0f,.5f,1f},
+                new Color[]{new Color(255,100,100),new Color(220,35,35),new Color(120,10,10)}
+            );
+            g.setPaint(gr); g.fillOval(ix,iy,d,d);
+        }
     }
 
     void drawHUD(Graphics2D g) {
@@ -149,14 +164,29 @@ public class GamePanel extends JPanel implements KeyListener {
         String ls="LVL "+level;
         g.drawString(ls, W-g.getFontMetrics().stringWidth(ls)-12, 32);
         for(int i=0;i<lives;i++){
-            int lx=W/2-(lives*22)/2+i*22+5;
-            g.setColor(new Color(120,10,10)); g.fillOval(lx,10,16,16);
-            g.setColor(RED2);               g.fillOval(lx+2,12,12,12);
+            int lx=W/2-(lives*24)/2+i*24+5;
+            if(logoImg!=null){
+                Shape clip=g.getClip();
+                g.setClip(new java.awt.geom.Ellipse2D.Float(lx,8,20,20));
+                g.drawImage(logoImg,lx,8,20,20,null);
+                g.setClip(clip);
+                g.setColor(new Color(180,130,30));
+                g.setStroke(new BasicStroke(1.5f));
+                g.drawOval(lx,8,20,20);
+            } else {
+                g.setColor(new Color(120,10,10)); g.fillOval(lx,10,16,16);
+                g.setColor(RED2);               g.fillOval(lx+2,12,12,12);
+            }
         }
     }
 
     void drawMenu(Graphics2D g) {
         g.setColor(BG); g.fillRect(0,0,W,H);
+        if(logoImg!=null){
+            g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER,0.1f));
+            g.drawImage(logoImg,W/2-110,60,220,220,null);
+            g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER,1f));
+        }
         g.setFont(new Font("Impact",Font.BOLD,54));
         FontMetrics fm=g.getFontMetrics();
         g.setColor(new Color(0,0,0,150));
